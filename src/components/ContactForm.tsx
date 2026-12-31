@@ -79,7 +79,7 @@ export function ContactForm() {
             Message received
           </h3>
           <p className="text-base text-[#6E675D] leading-relaxed">
-            Thank you for reaching out. A confirmation has been sent to your email, and I will review your note and reply within 24 to 48 hours.
+            Thank you for reaching out. Your message has been sent, and I will review your note and reply within 24 to 48 hours.
           </p>
         </div>
         <button
