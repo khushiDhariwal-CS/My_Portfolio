@@ -66,7 +66,15 @@ CONTACT_FROM_EMAIL=Khushi Dhariwal <onboarding@resend.dev>
 3. **In-Memory Rate Limiting:** Limits submissions from a single IP to 5 requests per 10 minutes.
 4. **Primary Email:** An HTML email formatted in the portfolio's warm palette is delivered to `kdhariwal44@gmail.com` with `replyTo` configured to the sender's email so you can reply directly with one click.
 5. **Visitor Auto-Reply:** An acknowledgment email is sent to the sender confirming their message was received and that you will reply within 24–48 hours.
-6. **Resend Sandbox Behavior:** Resend free-tier sandbox (`onboarding@resend.dev`) restricts deliveries to the account owner's email (`rajjaatt89@gmail.com`). The route handler includes a smart fallback that ensures the form succeeds in test mode and logs delivery details. To send auto-replies to external visitors in production, verify your custom domain in the Resend dashboard.
+6. **Resend Sandbox Behavior:** Resend free-tier sandbox (`onboarding@resend.dev`) restricts deliveries to the account owner's email (`rajjaatt89@gmail.com`). The contact form returns an error if the configured recipient cannot receive the message; it never reroutes private inquiries to another address. Verify your custom domain in the Resend dashboard before accepting production inquiries. Visitor acknowledgments are best effort and do not affect successful owner delivery.
+
+---
+
+To test delivery failure handling without sending real email, run:
+
+```bash
+node --test tests/contact-delivery.test.mjs
+```
 
 ---
 
@@ -137,7 +145,7 @@ Review this checklist for any items you may wish to adjust in the future:
 - [x] **Resume PDF:** Official ATS resume saved as `public/Khushi_Dhariwal_Resume_ATS.pdf` (matches your submitted resume).
 - [x] **Profile Photo:** Saved as `public/khushi.jpg` (your provided portrait).
 - [x] **Project Screenshots:** Original UI captures uploaded and configured in `public/projects/crowd-civic-ai/` with interactive swipe gallery. All generated/unrelated images removed.
-- [x] **Contact Form:** Working via Resend API key with email notifications and professional auto-replies.
+- [x] **Contact Form:** Configured for Resend email notifications; verify owner delivery with your own test message before enabling production use.
 - [x] **Active Links:**
   - Email: `mailto:kdhariwal44@gmail.com`
   - Phone: `tel:+917668592309`

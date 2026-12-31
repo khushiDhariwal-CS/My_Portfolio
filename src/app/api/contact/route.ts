@@ -66,15 +66,15 @@ export async function POST(req: NextRequest) {
     }
 
     const resendApiKey = process.env.RESEND_API_KEY;
-    let targetToEmail = process.env.CONTACT_TO_EMAIL || "kdhariwal44@gmail.com";
+    const targetToEmail = process.env.CONTACT_TO_EMAIL || "kdhariwal44@gmail.com";
     const fromEmail = process.env.CONTACT_FROM_EMAIL || "Khushi Dhariwal <onboarding@resend.dev>";
 
     if (!resendApiKey) {
-      console.warn("RESEND_API_KEY is not defined. Simulating message delivery.");
-      return NextResponse.json({
-        success: true,
-        message: "Message received in simulated mode (RESEND_API_KEY pending).",
-      });
+      console.warn("Contact mail delivery is not configured.");
+      return NextResponse.json(
+        { error: "The contact form is temporarily unavailable. Please reach out by email." },
+        { status: 503 }
+      );
     }
 
     const resend = new Resend(resendApiKey);
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     const safeMessage = escapeHtml(message).replace(/\n/g, "<br/>");
 
     // 1. Email HTML template
-    const createOwnerHtml = (deliveredNote?: string) => `
+    const createOwnerHtml = () => `
       <!DOCTYPE html>
       <html>
         <head>
@@ -105,7 +105,6 @@ export async function POST(req: NextRequest) {
         </head>
         <body>
           <div class="container">
-            ${deliveredNote ? `<div class="notice">${deliveredNote}</div>` : ""}
             <span class="tag">New Portfolio Contact</span>
             <h1>Message from ${safeName}</h1>
             <div class="field">
@@ -175,7 +174,7 @@ export async function POST(req: NextRequest) {
     `;
 
     // Attempt delivery to primary recipient
-    let ownerEmailResult = await resend.emails.send({
+    const ownerEmailResult = await resend.emails.send({
       from: fromEmail,
       to: targetToEmail,
       replyTo: email,
@@ -183,53 +182,37 @@ export async function POST(req: NextRequest) {
       html: createOwnerHtml(),
     });
 
-    // If Resend test mode restricts recipient to account owner, fallback gracefully
+    // Never redirect private inquiries to an address inferred from a provider error.
     if (ownerEmailResult.error) {
-      const errMsg = ownerEmailResult.error.message || "";
-      const match = errMsg.match(/\(([^)]+@resend\.dev|[^)]+@gmail\.com|[^)]+@[^)]+)\)/);
-      if (match && match[1]) {
-        const sandboxOwnerEmail = match[1];
-        console.warn(`Resend in sandbox test mode: routing delivery to account owner ${sandboxOwnerEmail}`);
-        ownerEmailResult = await resend.emails.send({
-          from: fromEmail,
-          to: sandboxOwnerEmail,
-          replyTo: email,
-          subject: `[Portfolio Inquiry - Test Mode] ${subject || "New Message"} — from ${name}`,
-          html: createOwnerHtml(
-            `Delivered to verified Resend account (${sandboxOwnerEmail}) because custom domain is not yet verified. Intended destination: ${targetToEmail}`
-          ),
-        });
-      }
-    }
-
-    if (ownerEmailResult.error) {
-      console.error("Resend owner email delivery error:", ownerEmailResult.error);
+      console.error("Contact mail provider rejected the inquiry.");
       return NextResponse.json(
-        { error: `Unable to send message: ${ownerEmailResult.error.message}` },
-        { status: 500 }
+        { error: "Unable to send your message. Please try again or reach out by email." },
+        { status: 502 }
       );
     }
 
     // Attempt visitor auto-reply (gracefully handles unverified domain sandbox limitations)
     try {
-      await resend.emails.send({
+      const visitorEmailResult = await resend.emails.send({
         from: fromEmail,
         to: email,
         replyTo: targetToEmail,
         subject: `Thank you for reaching out — Khushi Dhariwal`,
         html: visitorAutoReplyHtml,
       });
-    } catch (visitorErr) {
-      console.warn("Visitor auto-reply skipped due to domain verification status:", visitorErr);
+      if (visitorEmailResult.error) {
+        console.warn("Visitor acknowledgment was not delivered.");
+      }
+    } catch {
+      console.warn("Visitor acknowledgment was not delivered.");
     }
 
     return NextResponse.json({
       success: true,
       message: "Your message has been sent successfully. Khushi will reply within 24 to 48 hours.",
     });
-  } catch (err: unknown) {
-    const error = err as Error;
-    console.error("Contact API unexpected error:", error);
+  } catch {
+    console.error("Contact API unexpected error.");
     return NextResponse.json(
       { error: "An unexpected server error occurred. Please try again or reach out directly at kdhariwal44@gmail.com." },
       { status: 500 }
